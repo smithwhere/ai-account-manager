@@ -1435,7 +1435,17 @@ async fn native_select_route_once(
         native_sort_accounts_scoped(host, &mut accounts, &collection, key, &routing_namespace);
     }
     let search = request.auxiliary.as_deref() == Some("search");
-    if !soft_fallback && (search || plan.automatic) {
+    // Keep explicit account-pool ordering for the new load-balancing modes.
+    // The transport preference sort below is useful for automatic routing,
+    // but would otherwise reorder a round-robin/priority-fill sequence after
+    // the scheduler has selected it.
+    let preserve_pool_order = matches!(
+        collection.routing_strategy,
+        CodexLocalAccessRoutingStrategy::RoundRobin
+            | CodexLocalAccessRoutingStrategy::WeightedRoundRobin
+            | CodexLocalAccessRoutingStrategy::PriorityFill
+    );
+    if !soft_fallback && (search || plan.automatic) && !preserve_pool_order {
         // Prefer the native transport within each configured account priority.
         accounts.sort_by_cached_key(|account| {
             let priority = account_usage_priority(native_account_routing_rule(account, &collection));

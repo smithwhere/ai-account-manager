@@ -243,6 +243,9 @@ fn compare_routing_candidates(
                 .then_with(|| compare_option_desc(left.remaining_quota, right.remaining_quota))
         }
         CodexLocalAccessRoutingStrategy::Random => Ordering::Equal,
+        CodexLocalAccessRoutingStrategy::RoundRobin => Ordering::Equal,
+        CodexLocalAccessRoutingStrategy::WeightedRoundRobin => Ordering::Equal,
+        CodexLocalAccessRoutingStrategy::PriorityFill => Ordering::Equal,
         CodexLocalAccessRoutingStrategy::SingleAccount => Ordering::Equal,
         CodexLocalAccessRoutingStrategy::QuotaHighFirst => {
             compare_option_desc(left.remaining_quota, right.remaining_quota)

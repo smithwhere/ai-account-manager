@@ -3898,6 +3898,9 @@
       "refreshStatsSuccess": "Statistiky služby API byly obnoveny",
       "routingStrategy": {
         "auto": "Automaticky (doporučeno)",
+        "roundRobin": "Cyklicky",
+        "weightedRoundRobin": "Váženě cyklicky",
+        "priorityFill": "Nejprve vyplnit",
         "singleAccount": "Jeden účet",
         "quotaHighFirst": "Nejvyšší kvóta napřed",
         "quotaLowFirst": "Nejnižší kvóta napřed",

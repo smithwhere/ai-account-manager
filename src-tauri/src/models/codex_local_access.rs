@@ -155,6 +155,12 @@ impl CodexLocalAccessQuotaFloors {
 pub enum CodexLocalAccessRoutingStrategy {
     Auto,
     Random,
+    /// Rotate through every eligible account in request order.
+    RoundRobin,
+    /// Rotate through every eligible account according to custom weights.
+    WeightedRoundRobin,
+    /// Keep using the highest-priority eligible account until it is unavailable.
+    PriorityFill,
     SingleAccount,
     QuotaHighFirst,
     QuotaLowFirst,

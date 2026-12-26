@@ -3945,6 +3945,9 @@
       "refreshStatsSuccess": "تم تحديث إحصاءات خدمة API",
       "routingStrategy": {
         "auto": "تلقائي (موصى به)",
+        "roundRobin": "تدوير",
+        "weightedRoundRobin": "تدوير موزون",
+        "priorityFill": "ملء بالأولوية",
         "singleAccount": "حساب واحد",
         "quotaHighFirst": "الأعلى حصة أولاً",
         "quotaLowFirst": "الأقل حصة أولاً",

@@ -3898,6 +3898,9 @@
       "refreshStatsSuccess": "Статистика API-сервиса обновлена",
       "routingStrategy": {
         "auto": "Авто (рекомендуется)",
+        "roundRobin": "По кругу",
+        "weightedRoundRobin": "Взвешенный цикл",
+        "priorityFill": "Сначала заполнить",
         "singleAccount": "Один аккаунт",
         "quotaHighFirst": "Сначала высокая квота",
         "quotaLowFirst": "Сначала низкая квота",

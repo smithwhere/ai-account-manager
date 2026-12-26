@@ -4391,6 +4391,9 @@
       },
       "routingStrategy": {
         "auto": "自动（推荐）",
+        "roundRobin": "轮询",
+        "weightedRoundRobin": "加权轮询",
+        "priorityFill": "优先填满",
         "singleAccount": "固定首个账号",
         "quotaHighFirst": "优先高配额",
         "quotaLowFirst": "优先低配额",

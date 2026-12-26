@@ -3898,6 +3898,9 @@
       "refreshStatsSuccess": "API 服務統計已刷新",
       "routingStrategy": {
         "auto": "自動（推薦）",
+        "roundRobin": "輪詢",
+        "weightedRoundRobin": "加權輪詢",
+        "priorityFill": "優先填滿",
         "singleAccount": "固定首個帳號",
         "quotaHighFirst": "優先高配額",
         "quotaLowFirst": "優先低配額",

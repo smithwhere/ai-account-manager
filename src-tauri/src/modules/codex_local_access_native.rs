@@ -208,6 +208,7 @@ struct NativeHostBridge {
     binding_epoch: AtomicU64,
     acp_selection: Mutex<()>,
     routing_cursors: Mutex<HashMap<String, (String, u64)>>,
+    weighted_routing_states: Mutex<HashMap<String, WeightedRoutingState>>,
     selection_gates: Mutex<HashMap<String, std::sync::Weak<TokioMutex<()>>>>,
     gates: Mutex<HashMap<String, Arc<Semaphore>>>,
     account_waiters: AtomicU64,

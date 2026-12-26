@@ -3898,6 +3898,9 @@
       "refreshStatsSuccess": "API hizmeti istatistikleri yenilendi",
       "routingStrategy": {
         "auto": "Otomatik (Önerilen)",
+        "roundRobin": "Sırayla",
+        "weightedRoundRobin": "Ağırlıklı sırayla",
+        "priorityFill": "Önce doldur",
         "singleAccount": "Tek hesap",
         "quotaHighFirst": "Önce yüksek kota",
         "quotaLowFirst": "Önce düşük kota",

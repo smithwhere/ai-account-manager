@@ -3948,6 +3948,9 @@
       "refreshStatsSuccess": "Statistik layanan API telah disegarkan",
       "routingStrategy": {
         "auto": "Otomatis (Disarankan)",
+        "roundRobin": "Putaran",
+        "weightedRoundRobin": "Putaran berbobot",
+        "priorityFill": "Isi prioritas",
         "singleAccount": "Satu akun",
         "quotaHighFirst": "Kuota Tinggi Dulu",
         "quotaLowFirst": "Kuota Rendah Dulu",

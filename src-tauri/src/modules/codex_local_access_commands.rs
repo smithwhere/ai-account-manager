@@ -371,7 +371,17 @@ pub async fn update_local_access_custom_routing(
 
     collection.custom_routing_rules =
         normalize_custom_routing_rules(rules, &collection.account_ids);
-    collection.routing_strategy = CodexLocalAccessRoutingStrategy::Custom;
+    // Weighted round-robin and priority-fill use the same per-account rule
+    // editor as custom routing. Preserve those explicit strategies when the
+    // editor is opened from either mode. Saving from Custom continues to
+    // select Custom, preserving the existing behavior.
+    if !matches!(
+        collection.routing_strategy,
+        CodexLocalAccessRoutingStrategy::WeightedRoundRobin
+            | CodexLocalAccessRoutingStrategy::PriorityFill
+    ) {
+        collection.routing_strategy = CodexLocalAccessRoutingStrategy::Custom;
+    }
     collection.updated_at = now_ms();
     save_collection_to_disk(&collection)?;
 

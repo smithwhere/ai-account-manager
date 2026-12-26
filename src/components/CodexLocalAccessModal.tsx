@@ -2181,7 +2181,9 @@ export function CodexLocalAccessModal({
                             )}
                           />
                         </div>
-                        {routingStrategy === "custom" && (
+                        {(routingStrategy === "custom" ||
+                          routingStrategy === "weighted_round_robin" ||
+                          routingStrategy === "priority_fill") && (
                           <button
                             type="button"
                             className="folder-icon-btn codex-local-access-toolbar-btn"
@@ -2960,7 +2962,9 @@ export function CodexLocalAccessModal({
                             "调度策略",
                           )}
                         />
-                        {routingStrategy === "custom" && (
+                        {(routingStrategy === "custom" ||
+                          routingStrategy === "weighted_round_robin" ||
+                          routingStrategy === "priority_fill") && (
                           <button
                             type="button"
                             className="folder-icon-btn codex-local-access-toolbar-btn"

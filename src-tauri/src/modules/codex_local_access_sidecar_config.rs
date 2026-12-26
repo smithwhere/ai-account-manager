@@ -559,6 +559,9 @@ fn sidecar_routing_strategy_value(strategy: CodexLocalAccessRoutingStrategy) -> 
     match strategy {
         CodexLocalAccessRoutingStrategy::Auto => "auto",
         CodexLocalAccessRoutingStrategy::Random => "random",
+        CodexLocalAccessRoutingStrategy::RoundRobin => "round-robin",
+        CodexLocalAccessRoutingStrategy::WeightedRoundRobin => "weighted-round-robin",
+        CodexLocalAccessRoutingStrategy::PriorityFill => "fill-first",
         CodexLocalAccessRoutingStrategy::SingleAccount => "single_account",
         CodexLocalAccessRoutingStrategy::QuotaHighFirst => "quota_high_first",
         CodexLocalAccessRoutingStrategy::QuotaLowFirst => "quota_low_first",
@@ -569,6 +572,55 @@ fn sidecar_routing_strategy_value(strategy: CodexLocalAccessRoutingStrategy) -> 
         CodexLocalAccessRoutingStrategy::WeeklyResetSoonFirst => "weekly_reset_soon_first",
         CodexLocalAccessRoutingStrategy::Custom => "custom",
     }
+}
+
+// CLIProxyAPI accepts only its three built-in routing names. The native engine
+// owns the richer quota/plan/custom policies, so keep those sidecar requests on
+// the legacy round-robin path instead of emitting an unsupported value.
+fn sidecar_engine_routing_strategy_value(strategy: CodexLocalAccessRoutingStrategy) -> &'static str {
+    match strategy {
+        CodexLocalAccessRoutingStrategy::WeightedRoundRobin => "weighted-round-robin",
+        CodexLocalAccessRoutingStrategy::PriorityFill => "fill-first",
+        CodexLocalAccessRoutingStrategy::RoundRobin => "round-robin",
+        _ => "round-robin",
+    }
+}
+
+fn sidecar_routing_priority(collection: &CodexLocalAccessCollection, account_id: &str) -> i32 {
+    if !matches!(
+        collection.routing_strategy,
+        CodexLocalAccessRoutingStrategy::RoundRobin
+            | CodexLocalAccessRoutingStrategy::WeightedRoundRobin
+            | CodexLocalAccessRoutingStrategy::PriorityFill
+    ) {
+        return 0;
+    }
+    collection
+        .custom_routing_rules
+        .iter()
+        .find(|rule| rule.account_id == account_id)
+        .map(|rule| {
+            let priority = rule.priority;
+            if rule.is_preferred {
+                priority.saturating_add(1_000)
+            } else if rule.is_backup {
+                priority.saturating_sub(1_000)
+            } else {
+                priority
+            }
+        })
+        .unwrap_or(0)
+}
+
+fn sidecar_routing_weight(collection: &CodexLocalAccessCollection, account_id: &str) -> u32 {
+    if collection.routing_strategy != CodexLocalAccessRoutingStrategy::WeightedRoundRobin {
+        return 1;
+    }
+    collection
+        .custom_routing_rules
+        .iter()
+        .find(|rule| rule.account_id == account_id)
+        .map_or(1, |rule| rule.weight.max(1))
 }
 
 fn sidecar_model_alias_values(collection: &CodexLocalAccessCollection) -> Vec<Value> {
@@ -1424,6 +1476,7 @@ fn sidecar_auth_json_for_account_with_metered_feature_patterns(
     proxy_url: Option<&str>,
     metered_feature_patterns: &HashMap<String, String>,
 ) -> Value {
+    let routing_weight = sidecar_routing_weight(collection, &account.id);
     let account_id = account
         .account_id
         .as_deref()
@@ -1445,6 +1498,8 @@ fn sidecar_auth_json_for_account_with_metered_feature_patterns(
             "email": account.email,
             "plan_type": account.plan_type,
             "excluded_models": excluded_models,
+            "weight": routing_weight,
+            "priority": sidecar_routing_priority(collection, &account.id),
             "disable_cooling": collection.disable_cooling,
             "websockets": collection.responses_websockets_enabled,
         });
@@ -1465,6 +1520,8 @@ fn sidecar_auth_json_for_account_with_metered_feature_patterns(
         "email": account.email.clone(),
         "plan_type": account.plan_type.clone(),
         "excluded_models": excluded_models,
+        "weight": routing_weight,
+        "priority": sidecar_routing_priority(collection, &account.id),
         "disable_cooling": collection.disable_cooling,
         "websockets": collection.responses_websockets_enabled,
     });
@@ -1984,6 +2041,7 @@ fn sidecar_codex_key_config_value_with_metered_feature_patterns(
     };
     let excluded_models =
         sidecar_excluded_models_for_account(account, collection, metered_feature_patterns);
+    let routing_weight = sidecar_routing_weight(collection, &account.id);
     // Map account/provider supportsWebsockets → cliproxy codex-api-key.websockets so the
     // second hop (Cockpit → OpenAI-compatible upstream such as Sub2API) can stay on
     // Responses WebSocket when the client already connected with WebSocket.
@@ -1993,6 +2051,8 @@ fn sidecar_codex_key_config_value_with_metered_feature_patterns(
         "proxy-url": proxy_url,
         "models": sidecar_codex_key_model_values(account, collection),
         "excluded-models": excluded_models,
+        "weight": routing_weight,
+        "priority": sidecar_routing_priority(collection, &account.id),
         "disable-cooling": collection.disable_cooling,
         "websockets": account.api_supports_websockets,
     });
@@ -2236,13 +2296,14 @@ static GROK_SIDECAR_AUTH_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// failures to remove or write a credential remain errors so revocation cannot silently fail.
 fn prepare_grok_sidecar_auth_file(
     account: &CodexAccount,
+    collection: &CodexLocalAccessCollection,
     auth_path: &Path,
     proxy_url: Option<&str>,
 ) -> Result<bool, String> {
     let _guard = GROK_SIDECAR_AUTH_LOCK
         .lock()
         .map_err(|_| "获取 Grok sidecar 凭据锁失败".to_string())?;
-    let auth_json = match codex_account::grok_sidecar_auth_json(account, proxy_url) {
+    let mut auth_json = match codex_account::grok_sidecar_auth_json(account, proxy_url) {
         Ok(value) => value,
         Err(error) => {
             remove_sidecar_auth_file_and_backup(auth_path).map_err(|error| {
@@ -2259,6 +2320,9 @@ fn prepare_grok_sidecar_auth_file(
             return Ok(false);
         }
     };
+    let routing_weight = sidecar_routing_weight(collection, &account.id);
+    auth_json["weight"] = json!(routing_weight);
+    auth_json["priority"] = json!(sidecar_routing_priority(collection, &account.id));
     let auth_content = serde_json::to_string_pretty(&auth_json)
         .map_err(|error| format!("序列化 sidecar Grok 认证失败: {}", error))?;
     write_secret_string_atomic_if_changed(auth_path, &auth_content)?;
@@ -2507,7 +2571,12 @@ fn prepare_sidecar_launch_config_in_dir_sync(
             // sidecar 用 Grok(xAI) 执行器承接该账号的模型。
             let file_name = codex_account::grok_sidecar_auth_file_name(&account.id);
             let auth_path = auths_dir.join(&file_name);
-            if !prepare_grok_sidecar_auth_file(&account, &auth_path, account_proxy_url_ref)? {
+            if !prepare_grok_sidecar_auth_file(
+                &account,
+                collection,
+                &auth_path,
+                account_proxy_url_ref,
+            )? {
                 continue;
             }
             routing_accounts.insert(account.id.clone(), account.clone());
@@ -2896,7 +2965,7 @@ fn prepare_sidecar_launch_config_in_dir_sync(
     config.insert(
         "routing".to_string(),
         json!({
-            "strategy": "round-robin",
+            "strategy": sidecar_engine_routing_strategy_value(collection.routing_strategy),
             "session-affinity": collection.session_affinity,
             "session-affinity-ttl": sidecar_duration_ms(collection.session_affinity_ttl_ms),
         }),

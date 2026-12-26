@@ -3898,6 +3898,9 @@
       "refreshStatsSuccess": "API 서비스 통계를 새로고침했습니다",
       "routingStrategy": {
         "auto": "자동(권장)",
+        "roundRobin": "라운드 로빈",
+        "weightedRoundRobin": "가중 라운드 로빈",
+        "priorityFill": "우선 채우기",
         "singleAccount": "단일 계정",
         "quotaHighFirst": "높은 할당량 우선",
         "quotaLowFirst": "낮은 할당량 우선",

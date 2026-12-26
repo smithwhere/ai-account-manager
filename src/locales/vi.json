@@ -3898,6 +3898,9 @@
       "refreshStatsSuccess": "Đã làm mới thống kê dịch vụ API",
       "routingStrategy": {
         "auto": "Tự động (khuyến nghị)",
+        "roundRobin": "Luân phiên",
+        "weightedRoundRobin": "Luân phiên có trọng số",
+        "priorityFill": "Ưu tiên lấp đầy",
         "singleAccount": "Một tài khoản",
         "quotaHighFirst": "Ưu tiên hạn mức cao",
         "quotaLowFirst": "Ưu tiên hạn mức thấp",

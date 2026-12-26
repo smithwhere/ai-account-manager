@@ -3555,7 +3555,12 @@ async fn sync_grok_upstream_auth_files_once(
                         }
                     };
                 if let Err(error) =
-                    prepare_grok_sidecar_auth_file(&account, &path, grok_proxy_url.as_deref())
+                    prepare_grok_sidecar_auth_file(
+                        &account,
+                        &collection,
+                        &path,
+                        grok_proxy_url.as_deref(),
+                    )
                 {
                     errors.push(error);
                 }

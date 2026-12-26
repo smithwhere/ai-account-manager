@@ -133,7 +133,13 @@ async fn acp_member_metrics(
         || pinned.is_some_and(|id| candidates.iter().any(|c| c.1 == id))
         || matches!(
             collection.routing_strategy,
-            Strategy::Auto | Strategy::Random | Strategy::SingleAccount | Strategy::Custom
+            Strategy::Auto
+                | Strategy::Random
+                | Strategy::RoundRobin
+                | Strategy::WeightedRoundRobin
+                | Strategy::PriorityFill
+                | Strategy::SingleAccount
+                | Strategy::Custom
         )
     {
         return Ok(metrics);
@@ -207,7 +213,10 @@ fn order_acp_members(
     if pinned != Some(candidates[0].1)
         && !matches!(
             collection.routing_strategy,
-            Strategy::SingleAccount | Strategy::Random | Strategy::Custom
+            Strategy::SingleAccount
+                | Strategy::Random
+                | Strategy::Custom
+                | Strategy::PriorityFill
         )
     {
         native_commit_routing_cursor(host, namespace, candidates[0].1);

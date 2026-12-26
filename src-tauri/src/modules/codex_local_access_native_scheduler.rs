@@ -1,6 +1,15 @@
 // Soft scheduling state is independent of durable upstream ownership.
 type NativeAccountRank = (std::cmp::Reverse<AccountUsagePriority>, usize, (i64, i64, i64));
 
+/// Smooth weighted round-robin state. The state is kept per routing namespace
+/// so different callers, models and account scopes do not consume each other's
+/// scheduling credits.
+#[derive(Default)]
+struct WeightedRoutingState {
+    current: HashMap<String, i64>,
+    weights: HashMap<String, u32>,
+}
+
 fn native_account_routing_rule<'a>(
     account: &CodexAccount,
     collection: &'a CodexLocalAccessCollection,
@@ -43,8 +52,19 @@ fn native_member_rank(
 ) -> NativeAccountRank {
     use CodexLocalAccessRoutingStrategy as Strategy;
     let NativeMemberMetrics { plan, quota, expiry, reset, weekly_reset } = metrics;
-    let pinned = key.and_then(|k| k.priority_account_ids.iter().position(|v| v == id))
-        .unwrap_or(usize::MAX);
+    // Round-robin modes intentionally ignore plan and API-key pin ordering.
+    // Eligibility and cooldown filtering still happen before this function is
+    // called, so every item here is a usable member for this request.
+    let round_robin = matches!(
+        collection.routing_strategy,
+        Strategy::RoundRobin | Strategy::WeightedRoundRobin
+    );
+    let pinned = if round_robin {
+        usize::MAX
+    } else {
+        key.and_then(|k| k.priority_account_ids.iter().position(|v| v == id))
+            .unwrap_or(usize::MAX)
+    };
     let rule = collection.custom_routing_rules.iter().find(|rule| rule.account_id == id);
     let high_plan = -i64::from(plan.unwrap_or(-1));
     let high_quota = -i64::from(quota.unwrap_or(-1));
@@ -64,6 +84,18 @@ fn native_member_rank(
             high_quota,
         ),
         Strategy::Custom => (
+            -(rule.map(|rule| i64::from(rule.priority)).unwrap_or(0)),
+            0,
+            0,
+        ),
+        // CLIProxyAPI narrows candidates to the highest configured priority
+        // before applying either rotation policy.
+        Strategy::RoundRobin | Strategy::WeightedRoundRobin => (
+            -(rule.map(|rule| i64::from(rule.priority)).unwrap_or(0)),
+            0,
+            0,
+        ),
+        Strategy::PriorityFill => (
             -(rule.map(|rule| i64::from(rule.priority)).unwrap_or(0)),
             0,
             0,
@@ -130,6 +162,100 @@ fn native_sort_ranked<T>(
         .take_while(|account| rank(account) == first_rank)
         .count();
     if end < 2 {
+        return;
+    }
+    // Priority-fill deliberately keeps the highest-priority member at the
+    // front. Once that member becomes unavailable, the eligible set is rebuilt
+    // and the next priority member is promoted.
+    if collection.routing_strategy == Strategy::PriorityFill {
+        return;
+    }
+    if collection.routing_strategy == Strategy::RoundRobin {
+        // Reserve the turn while holding the cursor lock. This prevents
+        // concurrent requests from observing the same last-picked account
+        // before the request layer records its completion.
+        let mut cursors = host.routing_cursors.lock().unwrap_or_else(|e| e.into_inner());
+        if !cursors.contains_key(namespace) && cursors.len() >= NATIVE_ROUTING_CURSOR_LIMIT {
+            if let Some(key) = cursors.keys().next().cloned() {
+                cursors.remove(&key);
+            }
+        }
+        let cursor = cursors.entry(namespace.to_owned()).or_default();
+        let start = if cursor.0.is_empty() {
+            0
+        } else {
+            accounts[..end]
+                .iter()
+                .position(|account| id(account) == cursor.0)
+                .map(|index| (index + 1) % end)
+                .unwrap_or(0)
+        };
+        accounts[..end].rotate_left(start);
+        cursor.0 = id(&accounts[0]).to_owned();
+        cursor.1 = cursor.1.wrapping_add(1);
+        return;
+    }
+    if collection.routing_strategy == Strategy::WeightedRoundRobin {
+        let mut state = host.weighted_routing_states.lock().unwrap_or_else(|e| e.into_inner());
+        if !state.contains_key(namespace) && state.len() >= NATIVE_ROUTING_CURSOR_LIMIT {
+            if let Some(key) = state.keys().next().cloned() {
+                state.remove(&key);
+            }
+        }
+        let entry = state.entry(namespace.to_owned()).or_default();
+        let weights: HashMap<String, u32> = accounts[..end]
+            .iter()
+            .map(|account| {
+                let weight = collection
+                    .custom_routing_rules
+                    .iter()
+                    .find(|rule| rule.account_id == id(account))
+                    .map_or(1, |rule| rule.weight.max(1));
+                (id(account).to_owned(), weight)
+            })
+            .collect();
+        // A real configuration change resets accumulated credits. Temporary
+        // exclusions do not, which keeps a cooling account from losing its turn.
+        if weights.iter().any(|(account_id, weight)| {
+            match entry.weights.get(account_id) {
+                Some(old) => old != weight,
+                None => true,
+            }
+        }) {
+            entry.current.clear();
+        }
+        entry.weights.extend(weights.iter().map(|(id, weight)| (id.clone(), *weight)));
+        // Permanent account deletion should not leave credits behind forever.
+        // An account that is merely cooling remains in the collection and is
+        // intentionally retained for the next eligible request.
+        entry.weights.retain(|account_id, _| {
+            collection.account_ids.iter().any(|configured| configured == account_id)
+        });
+        let weighted_ids: HashSet<String> = entry.weights.keys().cloned().collect();
+        entry.current.retain(|account_id, _| weighted_ids.contains(account_id));
+        let total_weight = weights.values().fold(0i64, |sum, weight| {
+            sum.saturating_add(i64::from(*weight))
+        });
+        if total_weight <= 0 {
+            return;
+        }
+        let mut picked_index = 0usize;
+        let mut picked_current = i64::MIN;
+        for (index, account) in accounts[..end].iter().enumerate() {
+            let account_id = id(account).to_owned();
+            let weight = i64::from(*weights.get(&account_id).unwrap_or(&1));
+            let current = entry.current.entry(account_id).or_insert(0);
+            *current = (*current).saturating_add(weight);
+            if *current > picked_current {
+                picked_current = *current;
+                picked_index = index;
+            }
+        }
+        let picked_id = id(&accounts[picked_index]).to_owned();
+        if let Some(current) = entry.current.get_mut(&picked_id) {
+            *current = (*current).saturating_sub(total_weight);
+        }
+        accounts[..end].rotate_left(picked_index);
         return;
     }
     if collection.routing_strategy == Strategy::Custom {

@@ -50,6 +50,9 @@ export interface CodexCapabilityFallbackTrace {
 export type CodexLocalAccessRoutingStrategy =
   | "auto"
   | "random"
+  | "round_robin"
+  | "weighted_round_robin"
+  | "priority_fill"
   | "single_account"
   | "quota_high_first"
   | "quota_low_first"

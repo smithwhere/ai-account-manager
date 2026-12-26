@@ -3898,6 +3898,9 @@
       "refreshStatsSuccess": "Se actualizaron las estadísticas del servicio API",
       "routingStrategy": {
         "auto": "Automático (recomendado)",
+        "roundRobin": "Rotación",
+        "weightedRoundRobin": "Rotación ponderada",
+        "priorityFill": "Rellenar primero",
         "singleAccount": "Una cuenta",
         "quotaHighFirst": "Cuota alta primero",
         "quotaLowFirst": "Cuota baja primero",

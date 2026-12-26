@@ -3898,6 +3898,9 @@
       "refreshStatsSuccess": "API サービスの統計を更新しました",
       "routingStrategy": {
         "auto": "自動（推奨）",
+        "roundRobin": "ラウンドロビン",
+        "weightedRoundRobin": "重み付きラウンドロビン",
+        "priorityFill": "優先フィル",
         "singleAccount": "単一アカウント",
         "quotaHighFirst": "高クォータ優先",
         "quotaLowFirst": "低クォータ優先",

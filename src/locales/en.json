@@ -4391,6 +4391,9 @@
       },
       "routingStrategy": {
         "auto": "Auto (Recommended)",
+        "roundRobin": "Round robin",
+        "weightedRoundRobin": "Weighted round robin",
+        "priorityFill": "Fill first",
         "singleAccount": "Single Account",
         "quotaHighFirst": "High Quota First",
         "quotaLowFirst": "Low Quota First",

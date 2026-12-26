@@ -790,6 +790,9 @@ export function useCodexAccountsOverviewController(context: Pick<ReturnType<type
           {
             auto: "auto",
             random: "random",
+            round_robin: "roundRobin",
+            weighted_round_robin: "weightedRoundRobin",
+            priority_fill: "priorityFill",
             single_account: "singleAccount",
             quota_high_first: "quotaHighFirst",
             quota_low_first: "quotaLowFirst",

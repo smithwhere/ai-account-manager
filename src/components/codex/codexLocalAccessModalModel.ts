@@ -374,6 +374,24 @@ export function buildLocalAccessRoutingStrategyOptions(t: TFunction) {
       label: t("codex.localAccess.routingStrategy.auto", "自动（推荐）"),
     },
     {
+      value: "round_robin",
+      label: t("codex.localAccess.routingStrategy.roundRobin", "轮询"),
+    },
+    {
+      value: "weighted_round_robin",
+      label: t(
+        "codex.localAccess.routingStrategy.weightedRoundRobin",
+        "加权轮询",
+      ),
+    },
+    {
+      value: "priority_fill",
+      label: t(
+        "codex.localAccess.routingStrategy.priorityFill",
+        "优先填满",
+      ),
+    },
+    {
       value: "quota_high_first",
       label: t(
         "codex.localAccess.routingStrategy.quotaHighFirst",
