@@ -157,8 +157,16 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          # A normal push leaves an identical tag intact and cannot replace a different tag.
-          git push origin "$GITHUB_SHA:refs/tags/v$VERSION"
+          TAG="v$VERSION"
+          # Keep an existing tag when it already points at this exact commit.
+          # Refuse to replace a tag that points somewhere else.
+          EXISTING_SHA="$(git ls-remote origin "refs/tags/$TAG" | awk 'NR == 1 { print $1 }')"
+          if [ -n "$EXISTING_SHA" ]; then
+            test "$EXISTING_SHA" = "$GITHUB_SHA"
+            echo "Tag $TAG already points to $GITHUB_SHA"
+          else
+            git push origin "$GITHUB_SHA:refs/tags/$TAG"
+          fi
 
       - name: 🚀 Create or update draft release
         id: draft
